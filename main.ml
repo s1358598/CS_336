@@ -1,165 +1,266 @@
-(* ================================================================
-   Exercise 1: OCaml Basics -- "Token Classifier"
+(**   Exercise 2: Types and Recursion -- "Mini Expression Tree"
    ================================================================
 
-   Theme: You are building helper functions for a simple lexer that
-   classifies characters in source code. This previews how real
-   lexers (Module 2, Lab 2) break source text into tokens.
+   Theme: You will define and manipulate a tiny expression tree --
+   a miniature version of the AST you will work with in Modules 2-6.
+   By the end you will be comfortable with algebraic data types,
+   pattern matching, recursion, and Option.
 
-   Concepts: let bindings, type annotations, if/then/else,
-   pattern matching, String operations, tuples, Printf.
-
-   Run with:  dune exec modules/module0-warmup/exercises/ocaml-basics/starter/main.exe
+   Run with:  dune exec modules/module0-warmup/exercises/types-and-recursion/starter/main.exe
    ================================================================ *)
 
 (* ----------------------------------------------------------------
-   Part 1: Simple Functions
+   Part 1: Defining the Types
+
+   These are COMPLETE -- do not modify. They mirror the types you
+   will see in lib/shared_ast/ast_types.ml starting in Module 2.
    ---------------------------------------------------------------- *)
 
-(** [square x] returns x * x. *)
-let square (_x : int) : int = 
-  (* EXERCISE: return the square of _x *)
-  _x * _x
+(** Binary operators. *)
+type op =
+  | Add  (** + *)
+  | Sub  (** - *)
+  | Mul  (** * *)
 
-(** [is_empty s] returns true if the string [s] has length 0. *)
-let is_empty (_s : string) : bool =
-  (* EXERCISE: check if the string is empty *)
-  (String.length _s) == 0
-
-(** [greet name] returns the string "Hello, <name>!". *)
-let greet (_name : string) : string =
-  (* EXERCISE: use string concatenation (^) or Printf.sprintf *)
-  "Hello, " ^ _name ^ "!"
+(** Expressions -- a tiny AST. *)
+type expr =
+  | Num of int           (** integer literal, e.g. 42 *)
+  | Var of string        (** variable reference, e.g. "x" *)
+  | BinOp of op * expr * expr  (** binary operation, e.g. x + 1 *)
 
 (* ----------------------------------------------------------------
-   Part 2: Character Classification
+   Part 2: Printing
 
-   In a real lexer, we classify each character to decide what kind
-   of token it starts. Here we do it with simple if/then/else.
+   Converting an AST back to a readable string is essential for
+   debugging. Module 2 has a full ast_printer.ml -- here is a
+   simplified version.
    ---------------------------------------------------------------- *)
 
-(** [is_digit c] returns true if c is '0'..'9'. *)
-let is_digit (_c : char) : bool =
-  (* EXERCISE: use comparison operators on chars *)
-  _c >= '0' && _c <= '9'
+(** [string_of_op op] returns "+", "-", or "*". *)
 
-(** [is_alpha c] returns true if c is 'a'..'z' or 'A'..'Z' or '_'. *)
-let is_alpha (_c : char) : bool =
-  (* EXERCISE: check all three ranges *)
-  (_c >= 'a' && _c <= 'z') || 
-  (_c >= 'A' && _c <= 'Z') || 
-  (_c = '_')
+let string_of_op (_o : op) : string =
+  (* EXERCISE: pattern match on the three op cases *)
+  match _o with
+  | Add -> "+"
+  | Sub -> "-"
+  | Mul -> "*"
 
-(** [classify_char c] returns a string describing the character:
-    - "digit"    if c is '0'..'9'
-    - "alpha"    if c is a letter or underscore
-    - "operator" if c is one of '+', '-', '*', '/'
-    - "unknown"  otherwise *)
-let classify_char (_c : char) : string =
-  (* EXERCISE: use the functions above + pattern matching or if/else *)
-  match _c with
-  | _ when is_digit _c -> "digit"
-  | _ when is_alpha _c -> "alpha"
-  | '+' | '-' | '*' | '/' -> "operator"
-  | _ -> "unknown"
+(* Wrap your tests in this block *)
+let () =
+  print_endline "--- Testing string_of_op ---";
+  Printf.printf "Add operator: %s\n" (string_of_op Add);
+  Printf.printf "Sub operator: %s\n" (string_of_op Sub);
+  Printf.printf "Mul operator: %s\n" (string_of_op Mul);
+
+  assert (string_of_op Add = "+");
+  assert (string_of_op Sub = "-");
+  assert (string_of_op Mul = "*");;
+
+(** [string_of_expr e] returns a fully parenthesized string.
+    Examples:
+      Num 3           --> "3"
+      Var "x"         --> "x"
+      BinOp(Add, Num 1, Var "x")  --> "(1 + x)" *)
+let rec string_of_expr (e : expr) : string =
+  (* EXERCISE: pattern match on Num, Var, BinOp
+     Hint: this function needs to be recursive -- add [rec] when ready *)
+  match e with
+  | Num n -> 
+      string_of_int n
+      
+  | Var x -> 
+      x
+      
+  | BinOp (op, left, right) ->
+      (* Recursively call string_of_expr on the children *)
+      let s_op = string_of_op op in
+      let s_left = string_of_expr left in
+      let s_right = string_of_expr right in
+      Printf.sprintf "(%s %s %s)" s_left s_op s_right
 
 (* ----------------------------------------------------------------
-   Part 3: Token Types and Formatting
-
-   A token pairs a category with its text. We represent this as a
-   tuple: (string * string). Example: ("keyword", "if")
+   Part 3: Tree Metrics
    ---------------------------------------------------------------- *)
 
-(** A token is a (category, text) pair. *)
-type token = string * string
+(** [count_nodes e] returns the total number of nodes in the tree.
+    Num and Var are 1 node each. BinOp is 1 + left + right. *)
 
-(** [format_token tok] returns a string like "[keyword: if]".
-    Given token ("keyword", "if"), return "[keyword: if]". *)
-let format_token ((_cat, _text) : token) : string =
-  (* EXERCISE: use Printf.sprintf or string concatenation *)
-  failwith "TODO: format_token"
+let rec count_nodes (e : expr) : int =
+  match e with
+  | Num _ -> 1
+  | Var _ -> 1
+  | BinOp (_, left, right) -> 
+      1 + count_nodes left + count_nodes right
 
-(** [make_token text] creates a token by classifying the first
-    character of [text]:
-    - if [text] is empty, return ("empty", "")
-    - if the first char is a digit, return ("number", text)
-    - if the first char is alpha, return ("identifier", text)
-    - otherwise return ("symbol", text) *)
-let make_token (_text : string) : token =
-  (* EXERCISE: use String.length, text.[0], and your classifier *)
-  failwith "TODO: make_token"
+(** [depth e] returns the depth of the tree. *)
+let rec depth (e : expr) : int =
+  match e with
+  (* Base cases: A single leaf is depth 1 *)
+  | Num _ -> 1
+  | Var _ -> 1
+  (* Recursive case: 1 (current node) + the depth of the tallest branch *)
+  | BinOp (_, left, right) ->
+      1 + max (depth left) (depth right)
 
 (* ----------------------------------------------------------------
-   Part 4: Positions (Tuples)
+   Part 4: Evaluation with Option
 
-   Lexers track source positions as (line, column) pairs.
+   Evaluating an expression that contains variables is not always
+   possible (we don't know their values). We use [int option]:
+   - Some n  when evaluation succeeds
+   - None    when we hit an unknown variable.
+
+   This pattern foreshadows Module 4's abstract interpretation,
+   where "we might not know the exact value" is the norm.
    ---------------------------------------------------------------- *)
 
-(** A position is a (line, column) pair. *)
-type pos = int * int
+(** [eval e] evaluates [e] if it contains no variables. *)
+let rec eval (e : expr) : int option =
+  match e with
+  | Num n -> 
+      Some n
+      
+  | Var _ -> 
+      None
+      
+  | BinOp (op, left, right) ->
+      (* Evaluate both sides and match on the resulting pair of options *)
+      match (eval left, eval right) with
+      | (Some v1, Some v2) ->
+          (* If both sides are numbers, perform the operation *)
+          (match op with
+           | Add -> Some (v1 + v2)
+           | Sub -> Some (v1 - v2)
+           | Mul -> Some (v1 * v2))
+      | _ -> 
+          (* If either side returned None, the whole expression is None *)
+          None
+  (** [eval e] evaluates [e] if it contains no variables. *)
+let rec eval (e : expr) : int option =
+  match e with
+  (* Base case: Numbers wrap in Some *)
+  | Num n -> Some n
 
-(** [format_pos p] returns a string like "line 1, col 5". *)
-let format_pos ((_line, _col) : pos) : string =
-  (* EXERCISE: use Printf.sprintf *)
-  failwith "TODO: format_pos"
+  (* Base case: Variables cause the whole branch to fail *)
+  | Var _ -> None
 
-(** [advance_pos p c] returns a new position after reading char [c]:
-    - if c is '\n', move to the next line (line+1, col 1)
-    - otherwise, stay on the same line (line, col+1) *)
-let advance_pos ((_line, _col) : pos) (_c : char) : pos =
-  (* EXERCISE: pattern match or use if/then/else on c *)
-  failwith "TODO: advance_pos"
+  (* Recursive case: Evaluate both sides *)
+  | BinOp (op, left, right) ->
+      match (eval left, eval right) with
+      | (Some v1, Some v2) -> 
+          (* Both sides succeeded, now apply the operator *)
+          (match op with
+           | Add -> Some (v1 + v2)
+           | Sub -> Some (v1 - v2)
+           | Mul -> Some (v1 * v2))
+      | _ -> None (* If either side is None, the result is None *)
 
-(** [scan_positions s] folds over the characters in [s], starting
-    at position (1, 1), advancing with each character, and returns
-    the final position. *)
-let scan_positions (s : string) : pos =
-  let len = String.length s in
-  let rec go i ((line, col) : pos) : pos =
-    if i >= len then (line, col)
-    else go (i + 1) (advance_pos (line, col) s.[i])
+(* ----------------------------------------------------------------
+   Part 5: Tree Transformations
+   ---------------------------------------------------------------- *)
+
+let rec substitute (var_name : string) (value : int) (e : expr) : expr =
+  match e with
+  | Num n -> 
+      (* Numbers stay the same *)
+      Num n
+      
+  | Var x -> 
+      (* If this is the variable we want, swap it for a Num *)
+      if x = var_name then Num value else Var x
+      
+  | BinOp (op, left, right) ->
+      (* Recursively transform the children *)
+      BinOp (op, substitute var_name value left, substitute var_name value right)
+
+(** [vars_in e] returns a sorted, deduplicated list of all variable
+    names appearing in [e].
+
+    Hint: collect into a list, then use List.sort_uniq. *)
+let vars_in (e : expr) : string list =
+  let rec collect (e : expr) : string list =
+    match e with
+    | Num _ -> []
+    | Var name -> [name]
+    | BinOp (_, left, right) -> 
+        (* Join the lists from the left and right branches *)
+        collect left @ collect right
   in
-  go 0 (1, 1)
+  (* Sort and remove duplicates so ["x"; "x"] becomes ["x"] *)
+  List.sort_uniq String.compare (collect e)
+
+(** [is_constant e] returns true if [e] contains no Var nodes. *)
+let is_constant (e : expr) : bool =
+  vars_in e = []
+
+(** [simplify e] performs constant folding: if a BinOp has two Num
+    children, replace it with the computed Num.
+    Apply recursively (simplify children first, then check).
+
+    Example: BinOp(Add, Num 2, Num 3) --> Num 5 *)
+let rec simplify (e : expr) : expr =
+  match e with
+  | Num _ | Var _ -> e
+  | BinOp (op, left, right) ->
+      (* 1. Simplify children first (Bottom-up approach) *)
+      let l_sim = simplify left in
+      let r_sim = simplify right in
+      
+      (* 2. Check if both simplified children are now Numbers *)
+      match (l_sim, r_sim) with
+      | (Num v1, Num v2) ->
+          (match op with
+           | Add -> Num (v1 + v2)
+           | Sub -> Num (v1 - v2)
+           | Mul -> Num (v1 * v2))
+      | _ -> 
+          (* If at least one is still a Var, keep the BinOp *)
+          BinOp (op, l_sim, r_sim)
 
 (* ================================================================
    Main -- runs all exercises and prints results.
-   Compare your output against the STUDENT_README.
    ================================================================ *)
 let () =
-  Printf.printf "=== Exercise 1: OCaml Basics ===\n\n";
+  Printf.printf "=== Exercise 2: Types and Recursion ===\n\n";
 
-  (* Part 1 *)
-  Printf.printf "square 5 = %d\n" (square 5);
-  Printf.printf "square (-3) = %d\n" (square (-3));
-  Printf.printf "is_empty \"\" = %b\n" (is_empty "");
-  Printf.printf "is_empty \"hi\" = %b\n" (is_empty "hi");
-  Printf.printf "greet \"OCaml\" = %s\n\n" (greet "OCaml");
+  (* Sample expressions *)
+  let e1 = BinOp (Add, Num 2, Num 3) in
+  let e2 = BinOp (Mul, Var "x", BinOp (Add, Num 1, Var "y")) in
+  let e3 = BinOp (Sub, BinOp (Add, Num 10, Num 20), Num 5) in
 
-  (* Part 2 *)
-  Printf.printf "classify_char '7' = %s\n" (classify_char '7');
-  Printf.printf "classify_char 'x' = %s\n" (classify_char 'x');
-  Printf.printf "classify_char '+' = %s\n" (classify_char '+');
-  Printf.printf "classify_char '!' = %s\n\n" (classify_char '!');
+  (* Part 2: Printing *)
+  Printf.printf "string_of_expr e1 = %s\n" (string_of_expr e1);
+  Printf.printf "string_of_expr e2 = %s\n" (string_of_expr e2);
+  Printf.printf "string_of_expr e3 = %s\n\n" (string_of_expr e3);
 
-  (* Part 3 *)
-  Printf.printf "format_token (\"keyword\", \"if\") = %s\n"
-    (format_token ("keyword", "if"));
-  Printf.printf "make_token \"42\" = %s\n"
-    (format_token (make_token "42"));
-  Printf.printf "make_token \"hello\" = %s\n"
-    (format_token (make_token "hello"));
-  Printf.printf "make_token \"+\" = %s\n"
-    (format_token (make_token "+"));
-  Printf.printf "make_token \"\" = %s\n\n"
-    (format_token (make_token ""));
+  (* Part 3: Metrics *)
+  Printf.printf "count_nodes e1 = %d\n" (count_nodes e1);
+  Printf.printf "count_nodes e2 = %d\n" (count_nodes e2);
+  Printf.printf "depth e1 = %d\n" (depth e1);
+  Printf.printf "depth e2 = %d\n\n" (depth e2);
 
-  (* Part 4 *)
-  Printf.printf "format_pos (1, 1) = %s\n" (format_pos (1, 1));
-  Printf.printf "advance_pos (1,1) 'a' = %s\n"
-    (format_pos (advance_pos (1, 1) 'a'));
-  Printf.printf "advance_pos (1,3) '\\n' = %s\n"
-    (format_pos (advance_pos (1, 3) '\n'));
-  Printf.printf "scan_positions \"ab\\ncd\" = %s\n"
-    (format_pos (scan_positions "ab\ncd"));
+  (* Part 4: Evaluation *)
+  let print_eval label e =
+    match eval e with
+    | Some n -> Printf.printf "%s = Some %d\n" label n
+    | None   -> Printf.printf "%s = None\n" label
+  in
+  print_eval "eval e1" e1;
+  print_eval "eval e2" e2;
+  print_eval "eval e3" e3;
+  Printf.printf "\n";
+
+  (* Part 5: Transformations *)
+  let e2_sub = substitute "x" 3 e2 in
+  Printf.printf "substitute \"x\" 3 e2 = %s\n" (string_of_expr e2_sub);
+  print_eval "eval (substitute \"x\" 3 e2)" e2_sub;
+
+  Printf.printf "vars_in e2 = [%s]\n"
+    (String.concat "; " (vars_in e2));
+  Printf.printf "is_constant e1 = %b\n" (is_constant e1);
+  Printf.printf "is_constant e2 = %b\n" (is_constant e2);
+
+  Printf.printf "simplify e3 = %s\n" (string_of_expr (simplify e3));
+  Printf.printf "simplify e2 = %s\n" (string_of_expr (simplify e2));
 
   Printf.printf "\nDone!\n"
